@@ -1,0 +1,35 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'RawReader'
+
+include ':core', ':desktop', ':server'
+
+def sdkDir = null
+def localProps = new File(rootDir, 'local.properties')
+if (localProps.exists()) {
+    def p = new Properties()
+    localProps.withInputStream { p.load(it) }
+    sdkDir = p.getProperty('sdk.dir')
+}
+if (!sdkDir) {
+    sdkDir = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+}
+if (sdkDir && new File(sdkDir.toString().replace('\\', '/')).exists()) {
+    include ':app'
+} else {
+    logger.lifecycle('RawReader: Android SDK not found, skipping :app (desktop/server still buildable)')
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0f172a; color: #e2e8f0; padding: 24px;
+  }
+  .card {
+    max-width: 640px; width: 100%; background: #1e293b; border: 1px solid #334155;
+    border-radius: 16px; padding: 36px 32px;
+  }
+  .badge {
+    display: inline-block; font-size: 12px; letter-spacing: .08em; color: #7dd3fc;
+    border: 1px solid #0ea5e9; border-radius: 999px; padding: 3px 10px; margin-bottom: 18px;
+  }
+  h1 { margin: 0 0 12px; font-size: 28px; line-height: 1.3; }
+  p { margin: 0 0 14px; line-height: 1.75; color: #cbd5e1; font-size: 15px; }
+  code {
+    background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 1px 6px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #93c5fd;
+  }
+  ul { margin: 0 0 18px; padding-left: 20px; line-height: 1.9; color: #cbd5e1; font-size: 14px; }
+  .foot { margin-top: 22px; padding-top: 16px; border-top: 1px solid #334155; font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">RAWRREADER · RRP SITE</div>
+    <h1>{{TITLE}}</h1>
+    <p>站点已经通过 RRP 协议上线。当前页面由内置的快速建站模板生成，你可以直接替换站点目录下的 <code>main.html</code> 来定制内容。</p>
+    <ul>
+      <li>页面里的 CSS、JS、图片等相对路径资源会通过同一协议自动加载</li>
+      <li>根目录的 <code>main.html</code> 即网站主页，子目录默认读取 <code>index.html</code></li>
+      <li>上传的文件会保存在 <code>uploads/</code> 下，可通过 <code>/uploads/文件名</code> 访问</li>
+    </ul>
+    <div class="foot">Powered by RawReader · 自定义加密传输协议 RRP</div>
+  </main>
+</body>
+</html>
