@@ -18,8 +18,8 @@ RawReader 是一个兼容 **TCP / UDP** 的自定义协议网络传输与 HTML �
 | 附件 | 说明 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
 | `RawReader-windows-x64-1.0.0.zip` | Windows 10/11 x64 客户端，解压即用，**已内置 JCEF Chromium 内核**（`jcef-bundle\`），无需联网下载内核 | 241,414,976 字节（约 230MB） | `07973bd7b23ddd5f5780e6e934d89285ffa79a2195318dd2e27ddd59cb172dc2` |
-| `RawReader-android-v1.0.0.apk` | Android 8.0+（minSdk 26）客户端，**APK Signature Scheme v2** 已签名 | 2,291,961 字节（约 2.19MB） | `e5742728df8c8c210b2dda3fc4ea26b6b66a04fa783d80f456b8094f7a9f0dfb` |
-| `RawReader-server-1.0.0.zip` | 可选：纯命令行服务端（建站 + 文件托管），需 JRE 17+ | 6,217,892 字节 | `8d73c923ef9a2aa81978b1b9b86d29de191394e221ad2dc151b7c3fe69f493b7` |
+| `RawReader-android-v1.0.0.apk` | Android 8.0+（minSdk 26）客户端，**APK Signature Scheme v2** 已签名 | 2,292,461 字节（约 2.19MB） | `b61a45602c54a547c1007b08ad62999c861837d946eb87392de8e07f7d1cbdad` |
+| `RawReader-server-1.0.0.zip` | 可选：纯命令行服务端（建站 + 文件托管），需 JRE 17+ | 6,221,504 字节 | `698cbb685881eeb68a81aa63a8f6c3dc00ac60d9a5d84de1b8baa6c707e19d7f` |
 | `RawReader-certificates-1.0.0.zip` | 签名证书 / 公钥文件集合（`.pem` 与 `.cer`） | 5,357 字节 | `44e38da80279495119e0529c5429d91036a46f3255156507af488c277a0a2472` |
 | `SHA256SUMS.txt` | 以上附件的 SHA-256 清单 | — | 见下文 |
 
@@ -33,8 +33,8 @@ RawReader 是一个兼容 **TCP / UDP** 的自定义协议网络传输与 HTML �
 
 ```
 07973bd7b23ddd5f5780e6e934d89285ffa79a2195318dd2e27ddd59cb172dc2  RawReader-windows-x64-1.0.0.zip
-e5742728df8c8c210b2dda3fc4ea26b6b66a04fa783d80f456b8094f7a9f0dfb  RawReader-android-v1.0.0.apk
-8d73c923ef9a2aa81978b1b9b86d29de191394e221ad2dc151b7c3fe69f493b7  RawReader-server-1.0.0.zip
+b61a45602c54a547c1007b08ad62999c861837d946eb87392de8e07f7d1cbdad  RawReader-android-v1.0.0.apk
+698cbb685881eeb68a81aa63a8f6c3dc00ac60d9a5d84de1b8baa6c707e19d7f  RawReader-server-1.0.0.zip
 44e38da80279495119e0529c5429d91036a46f3255156507af488c277a0a2472  RawReader-certificates-1.0.0.zip
 
 # Windows 包内已签名的启动器（解压后文件）
