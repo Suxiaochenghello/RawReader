@@ -7,10 +7,7 @@ import com.rawreader.desktop.browser.BrowserTab;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
@@ -24,7 +21,7 @@ import java.awt.GridLayout;
 import java.io.File;
 
 /** 文件传输：通过当前标签页站点的 RRP 会话下载 / 上传（分块 + SHA-256 校验）。 */
-public final class TransferDialog extends JDialog {
+public final class TransferDialog extends ImeFreeDialog {
     private final BrowserFrame owner;
     private final AppContext ctx;
     private final JTextField pathField = new JTextField();
@@ -105,13 +102,10 @@ public final class TransferDialog extends JDialog {
         String path = pathField.getText().trim();
         if (path.isEmpty()) path = "/";
         if (!path.startsWith("/")) path = "/" + path;
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("保存到…");
         String name = path.substring(path.lastIndexOf('/') + 1);
         if (name.isEmpty()) name = "index.html";
-        fc.setSelectedFile(new File(name));
-        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        File dest = fc.getSelectedFile();
+        File dest = Dialogs.chooseSaveFile(this, "保存到…", new File(name));
+        if (dest == null) return;
         final String remotePath = path;
         setBusy(true);
         log("开始下载 " + remotePath + " → " + dest.getAbsolutePath());
@@ -140,7 +134,7 @@ public final class TransferDialog extends JDialog {
                 } catch (Exception ex) {
                     Throwable c = ex.getCause() == null ? ex : ex.getCause();
                     log("下载失败：" + c.getMessage());
-                    JOptionPane.showMessageDialog(TransferDialog.this, "下载失败：" + c.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+                    Dialogs.error(TransferDialog.this, "错误", "下载失败：" + c.getMessage());
                 }
             }
         }.execute();
@@ -148,11 +142,9 @@ public final class TransferDialog extends JDialog {
 
     private void doUpload() {
         if (busy) return;
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("选择要上传的文件");
-        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        File src = fc.getSelectedFile();
-        String remote = JOptionPane.showInputDialog(this, "上传到站点内的相对路径：", "uploads/" + src.getName());
+        File src = Dialogs.chooseOpenFile(this, "选择要上传的文件");
+        if (src == null) return;
+        String remote = Dialogs.input(this, "上传文件", "上传到站点内的相对路径：", "uploads/" + src.getName());
         if (remote == null) return;
         final String remotePath = remote.trim();
         if (remotePath.isEmpty()) return;
@@ -181,7 +173,7 @@ public final class TransferDialog extends JDialog {
                 } catch (Exception ex) {
                     Throwable c = ex.getCause() == null ? ex : ex.getCause();
                     log("上传失败：" + c.getMessage());
-                    JOptionPane.showMessageDialog(TransferDialog.this, "上传失败：" + c.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+                    Dialogs.error(TransferDialog.this, "错误", "上传失败：" + c.getMessage());
                 }
             }
         }.execute();

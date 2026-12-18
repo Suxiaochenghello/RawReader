@@ -79,13 +79,14 @@ public final class Frame {
             if (data[0] != MAGIC[0] || data[1] != MAGIC[1] || data[2] != MAGIC[2] || data[3] != MAGIC[3]) {
                 throw new IllegalArgumentException("bad magic");
             }
+            if ((data[4] & 0xFF) != VERSION) throw new IllegalArgumentException("unsupported frame version");
             Frame f = new Frame();
             f.type = data[5] & 0xFF;
             f.flags = ((data[6] & 0xFF) << 8) | (data[7] & 0xFF);
             f.streamId = readInt(data, 8);
             f.seq = readInt(data, 12);
             int len = readInt(data, 16);
-            if (len < 0 || HEADER_LEN + len > data.length) throw new IllegalArgumentException("bad frame length");
+            if (len < 0 || len != data.length - HEADER_LEN) throw new IllegalArgumentException("bad frame length");
             f.payload = new byte[len];
             System.arraycopy(data, HEADER_LEN, f.payload, 0, len);
             return f;
@@ -113,6 +114,7 @@ public final class Frame {
             if (h[0] != MAGIC[0] || h[1] != MAGIC[1] || h[2] != MAGIC[2] || h[3] != MAGIC[3]) {
                 throw new IOException("bad frame magic");
             }
+            if ((h[4] & 0xFF) != VERSION) throw new IOException("unsupported frame version");
             int len = readInt(h, 16);
             if (len < 0 || len > 64 * 1024 * 1024) throw new IOException("bad frame length: " + len);
             byte[] payload = new byte[len];

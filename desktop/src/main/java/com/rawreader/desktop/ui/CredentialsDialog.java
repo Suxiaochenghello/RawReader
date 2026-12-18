@@ -12,10 +12,8 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -30,7 +28,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 
 /** 凭据设置：站点 → 客户端私钥 + 服务端公钥 的“字典”编辑界面。 */
-public final class CredentialsDialog extends JDialog {
+public final class CredentialsDialog extends ImeFreeDialog {
     private final AppContext ctx;
     private final DefaultListModel<CredentialStore.Credential> model = new DefaultListModel<>();
     private final JList<CredentialStore.Credential> list = new JList<>(model);
@@ -130,17 +128,17 @@ public final class CredentialsDialog extends JDialog {
             clientKeyArea.setText(k.encodePrivate());
             clientPubArea.setText(k.encodePublic());
             if (nameField.getText().trim().isEmpty()) nameField.setText("我的客户端密钥");
-            JOptionPane.showMessageDialog(this, "已生成客户端密钥对（私钥已填入输入框，记得点【保存】）。\n\n客户端公钥（复制给服务端允许列表）：\n" + k.encodePublic());
+            Dialogs.info(this, "已生成客户端密钥对（私钥已填入输入框，记得点【保存】）。\n\n客户端公钥（复制给服务端允许列表）：\n" + k.encodePublic());
         });
         JButton copyPubBtn = new JButton("复制客户端公钥");
         copyPubBtn.addActionListener(e -> {
             String pub = clientPubArea.getText().trim();
             if (pub.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "还没有客户端公钥，先点【生成客户端密钥对】或填入私钥后保存。");
+                Dialogs.info(this, "还没有客户端公钥，先点【生成客户端密钥对】或填入私钥后保存。");
                 return;
             }
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(pub), null);
-            JOptionPane.showMessageDialog(this, "客户端公钥已复制。");
+            Dialogs.info(this, "客户端公钥已复制。");
         });
         JButton saveBtn = new JButton("保存");
         saveBtn.addActionListener(e -> saveCurrent());
@@ -220,13 +218,13 @@ public final class CredentialsDialog extends JDialog {
         String name = nameField.getText().trim();
         String url = urlField.getText().trim();
         if (url.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "请填写站点地址，例如 rr://192.168.1.10:9527/");
+            Dialogs.info(this, "请填写站点地址，例如 rr://192.168.1.10:9527/");
             return;
         }
         try {
             RrpUrl.parse(url);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "站点地址格式不正确：" + ex.getMessage());
+            Dialogs.info(this, "站点地址格式不正确：" + ex.getMessage());
             return;
         }
         String ck = clientKeyArea.getText().trim();
@@ -235,11 +233,11 @@ public final class CredentialsDialog extends JDialog {
             try {
                 clientKeys = KeyBundle.decode(ck);
                 if (!clientKeys.hasPrivate()) {
-                    JOptionPane.showMessageDialog(this, "“客户端私钥”这里必须填 RRKEY1 开头的私钥文本（RRPUB1 是公钥，不能当私钥用）。");
+                    Dialogs.info(this, "“客户端私钥”这里必须填 RRKEY1 开头的私钥文本（RRPUB1 是公钥，不能当私钥用）。");
                     return;
                 }
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, "客户端私钥格式错误：" + ex.getMessage());
+                Dialogs.info(this, "客户端私钥格式错误：" + ex.getMessage());
                 return;
             }
         }
@@ -248,7 +246,7 @@ public final class CredentialsDialog extends JDialog {
             try {
                 KeyBundle.decode(sp);
             } catch (RuntimeException ex) {
-                JOptionPane.showMessageDialog(this, "服务端公钥格式错误：" + ex.getMessage());
+                Dialogs.info(this, "服务端公钥格式错误：" + ex.getMessage());
                 return;
             }
         }
@@ -262,27 +260,27 @@ public final class CredentialsDialog extends JDialog {
         try {
             ctx.credentials.save();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "保存凭据文件失败：" + ex.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+            Dialogs.error(this, "错误", "保存凭据文件失败：" + ex.getMessage());
             return;
         }
         ctx.dropClients();
         refresh(c.id);
         clientPubArea.setText(clientKeys == null ? "" : clientKeys.encodePublic());
-        JOptionPane.showMessageDialog(this, "已保存。标签页重新加载后会使用新凭据。");
+        Dialogs.info(this, "已保存。标签页重新加载后会使用新凭据。");
     }
 
     private void deleteCurrent() {
         if (currentId == null || currentId.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "请先在左侧选择一个站点记录。");
+            Dialogs.info(this, "请先在左侧选择一个站点记录。");
             return;
         }
-        int r = JOptionPane.showConfirmDialog(this, "确定删除这条站点凭据吗？", "删除凭据", JOptionPane.YES_NO_OPTION);
-        if (r != JOptionPane.YES_OPTION) return;
+        int r = Dialogs.confirmYesNo(this, "删除凭据", "确定删除这条站点凭据吗？");
+        if (r != Dialogs.YES) return;
         ctx.credentials.remove(currentId);
         try {
             ctx.credentials.save();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "保存失败：" + ex.getMessage());
+            Dialogs.info(this, "保存失败：" + ex.getMessage());
         }
         ctx.dropClients();
         currentId = "";

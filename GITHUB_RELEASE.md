@@ -17,7 +17,7 @@ RawReader 是一个兼容 **TCP / UDP** 的自定义协议网络传输与 HTML �
 
 | 附件 | 说明 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| `RawReader-windows-x64-1.0.0.zip` | Windows 10/11 x64 客户端，解压即用，**已内置 JCEF Chromium 内核**（`jcef-bundle\`），无需联网下载内核 | 241,236,260 字节（约 230MB） | `bee0794420b618dde4f1803cceb888de0b7672b29245db787a9514a94b223c4e` |
+| `RawReader-windows-x64-1.0.0.zip` | Windows 10/11 x64 客户端，解压即用，**已内置 JCEF Chromium 内核**（`jcef-bundle\`），无需联网下载内核 | 241,414,976 字节（约 230MB） | `07973bd7b23ddd5f5780e6e934d89285ffa79a2195318dd2e27ddd59cb172dc2` |
 | `RawReader-android-v1.0.0.apk` | Android 8.0+（minSdk 26）客户端，**APK Signature Scheme v2** 已签名 | 2,291,961 字节（约 2.19MB） | `e5742728df8c8c210b2dda3fc4ea26b6b66a04fa783d80f456b8094f7a9f0dfb` |
 | `RawReader-server-1.0.0.zip` | 可选：纯命令行服务端（建站 + 文件托管），需 JRE 17+ | 6,217,892 字节 | `8d73c923ef9a2aa81978b1b9b86d29de191394e221ad2dc151b7c3fe69f493b7` |
 | `RawReader-certificates-1.0.0.zip` | 签名证书 / 公钥文件集合（`.pem` 与 `.cer`） | 5,357 字节 | `44e38da80279495119e0529c5429d91036a46f3255156507af488c277a0a2472` |
@@ -32,7 +32,7 @@ RawReader 是一个兼容 **TCP / UDP** 的自定义协议网络传输与 HTML �
 ### 1. 文件哈希（SHA-256）
 
 ```
-bee0794420b618dde4f1803cceb888de0b7672b29245db787a9514a94b223c4e  RawReader-windows-x64-1.0.0.zip
+07973bd7b23ddd5f5780e6e934d89285ffa79a2195318dd2e27ddd59cb172dc2  RawReader-windows-x64-1.0.0.zip
 e5742728df8c8c210b2dda3fc4ea26b6b66a04fa783d80f456b8094f7a9f0dfb  RawReader-android-v1.0.0.apk
 8d73c923ef9a2aa81978b1b9b86d29de191394e221ad2dc151b7c3fe69f493b7  RawReader-server-1.0.0.zip
 44e38da80279495119e0529c5429d91036a46f3255156507af488c277a0a2472  RawReader-certificates-1.0.0.zip
@@ -93,7 +93,7 @@ openssl x509 -in certificates/apk-signing-cert.pem -noout -fingerprint -sha256 -
 | 项 | 值 |
 | --- | --- |
 | 签名类型 | Authenticode（PE 嵌入式签名），摘要算法 SHA-256 |
-| 签名对象 | `RawReader-windows-x64\RawReader.exe`（jpackage 启动器） |
+| 签名对象 | `RawReader-windows-x64\RawReader.exe`（jpackage 启动器）、`RawReader-windows-x64\jcef-bundle\jcef_helper.exe`（CEF 辅助进程） |
 | 签名者 | `CN=RawReader`（**自签名**，issuer 同为 `CN=RawReader`） |
 | 证书 SHA-1 指纹（Thumbprint） | `43A10F4D57251420081F2D2287B86C2A50A8F0D7` |
 | 证书 SHA-256 指纹 | `8c5c5f970111e43078da9bee5e6ab4dccff91a55d6d03a0bc49205cd54dfeb0d` |
@@ -104,7 +104,7 @@ openssl x509 -in certificates/apk-signing-cert.pem -noout -fingerprint -sha256 -
 
 > **关于“未知发布者”**：该证书是自签名证书，未受 Windows 系统信任链信任。`Get-AuthenticodeSignature` 会显示 `Status: UnknownError`（证书链不被信任），但 `SignatureType: Authenticode` 与签名者证书都存在、文件未被篡改。请以 **SHA-256 哈希** 为准校验；如果希望系统显示“有效”，可在信任该证书的前提下把 `windows-codesign-cert.cer` 导入“受信任的根证书颁发机构”（风险自负），或等后续使用正规代码签名证书重签。
 >
-> 另外，Authenticode 签名只覆盖启动器 `RawReader.exe` 本身；`app\*.jar` 与 `jcef-bundle\` 内的 Chromium 文件不在该签名覆盖范围内，整包完整性请用 zip 的 SHA-256 校验。
+> 另外，Authenticode 签名覆盖 `RawReader.exe` 与 `jcef-bundle\jcef_helper.exe` 两个可执行文件；`app\*.jar` 与 `jcef-bundle\` 内的其余 Chromium 文件不在该签名覆盖范围内，整包完整性请用 zip 的 SHA-256 校验。
 
 校验命令（Windows PowerShell）：
 

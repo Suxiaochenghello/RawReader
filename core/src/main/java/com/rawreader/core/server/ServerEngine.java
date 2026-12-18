@@ -56,7 +56,9 @@ public final class ServerEngine implements Closeable {
         this.opts = opts;
     }
 
-    public void start() throws IOException {
+    public synchronized void start() throws IOException {
+        if (running) throw new IOException("站点已启动");
+        if (!ACCESS_OPEN.equals(opts.access) && !ACCESS_KEY.equals(opts.access)) throw new IOException("访问模式无效");
         if (opts.siteDir == null || !opts.siteDir.isDirectory()) {
             throw new IOException("站点目录不存在: " + opts.siteDir);
         }
@@ -68,13 +70,18 @@ public final class ServerEngine implements Closeable {
         }
         ConnectionHandler handler = this::handleSession;
         tcp = new TcpServer(opts.bindHost, opts.port, handler);
-        tcp.start();
-        boundPort = tcp.getPort();
-        if (opts.udp) {
-            udp = new UdpServer(opts.bindHost, boundPort, handler);
-            udp.start();
+        try {
+            tcp.start();
+            boundPort = tcp.getPort();
+            if (opts.udp) {
+                udp = new UdpServer(opts.bindHost, boundPort, handler);
+                udp.start();
+            }
+            running = true;
+        } catch (IOException | RuntimeException e) {
+            close();
+            throw e;
         }
-        running = true;
     }
 
     public int getPort() {
@@ -94,7 +101,7 @@ public final class ServerEngine implements Closeable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         running = false;
         if (tcp != null) tcp.close();
         if (udp != null) udp.close();
@@ -108,6 +115,7 @@ public final class ServerEngine implements Closeable {
         MessageDigest digest;
         long expectedSize;
         long received;
+        int nextSeq;
         byte[] expectedDigest;
     }
 
@@ -175,7 +183,7 @@ public final class ServerEngine implements Closeable {
                         break;
                     case Frame.FrameType.FILE_END:
                         endUpload(conn, cipher, f, up);
-                        up = null;
+                        if (up != null && up.streamId == f.streamId) up = null;
                         break;
                     default:
                         sendEnc(conn, cipher, new Frame(Frame.FrameType.ERR, f.streamId, 0,
@@ -230,12 +238,12 @@ public final class ServerEngine implements Closeable {
         while (rel.startsWith("/")) rel = rel.substring(1);
 
         File target = new File(base, rel).getCanonicalFile();
-        String basePath = base.getPath();
-        if (!(target.getPath().equals(basePath) || target.getPath().startsWith(basePath + File.separator))) {
+        if (target.isDirectory()) target = new File(target, "index.html").getCanonicalFile();
+        if (!target.toPath().startsWith(base.toPath()) || target.getName().startsWith(".rr-upload-")
+                || (target.exists() && !target.toPath().toRealPath().startsWith(base.toPath().toRealPath()))) {
             sendSimpleResponse(conn, cipher, f.streamId, 403, "text/html; charset=utf-8", errorPage(403, "禁止访问"));
             return;
         }
-        if (target.isDirectory()) target = new File(target, "index.html").getCanonicalFile();
         if (!target.isFile()) {
             sendSimpleResponse(conn, cipher, f.streamId, 404, "text/html; charset=utf-8", errorPage(404, "页面不存在"));
             return;
@@ -260,31 +268,50 @@ public final class ServerEngine implements Closeable {
     private static File uploadTarget(File siteDir, String remotePath) throws IOException {
         String rel = remotePath == null ? "" : remotePath.replace('\\', '/');
         while (rel.startsWith("/")) rel = rel.substring(1);
+        if (rel.startsWith("uploads/")) rel = rel.substring(8);
         if (rel.isEmpty()) throw new IOException("empty upload path");
-        File uploads = new File(siteDir.getCanonicalFile(), "uploads").getCanonicalFile();
-        File target = new File(uploads, rel).getCanonicalFile();
-        if (!target.getPath().startsWith(uploads.getPath() + File.separator)) {
-            throw new IOException("invalid upload path");
+
+        File root = siteDir.toPath().toRealPath().toFile();
+        File uploads = new File(root, "uploads");
+        if (uploads.exists() && !uploads.isDirectory()) throw new IOException("uploads is not a directory");
+        if (!uploads.exists() && !uploads.mkdirs()) throw new IOException("mkdir failed");
+        File realUploads = uploads.toPath().toRealPath().toFile();
+        if (!realUploads.toPath().startsWith(root.toPath())) throw new IOException("invalid upload directory");
+
+        String[] parts = rel.split("/", -1);
+        for (String part : parts) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..") || part.contains(":")
+                    || part.endsWith(".") || part.endsWith(" ") || part.startsWith(".rr-upload-")) {
+                throw new IOException("invalid upload path");
+            }
+        }
+        File target = new File(realUploads, rel);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("mkdir failed");
+        if (parent == null || !parent.toPath().toRealPath().startsWith(realUploads.toPath())) {
+            throw new IOException("invalid upload directory");
+        }
+        if (target.exists() && !target.toPath().toRealPath().startsWith(realUploads.toPath())) {
+            throw new IOException("invalid upload target");
         }
         return target;
     }
 
     private UploadState beginUpload(Connection conn, SessionCipher cipher, Frame f, UploadState prev) throws IOException {
         if (prev != null) cleanupUpload(prev, true);
+        UploadState up = new UploadState();
         try {
             Wire.Reader r = new Wire.Reader(f.payload);
             String remotePath = r.str();
             long size = r.i64();
             byte[] sha = r.blobU16();
+            if (size < 0 || sha.length != 32) throw new IOException("invalid upload metadata");
             File target = uploadTarget(opts.siteDir, remotePath);
             File parent = target.getParentFile();
-            if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IOException("mkdir failed");
-            File tmp = new File(target.getParentFile(), "." + target.getName() + ".part");
-            UploadState up = new UploadState();
             up.streamId = f.streamId;
             up.target = target;
-            up.tmp = tmp;
-            up.out = new FileOutputStream(tmp);
+            up.tmp = File.createTempFile(".rr-upload-", ".part", parent);
+            up.out = new FileOutputStream(up.tmp);
             up.digest = MessageDigest.getInstance("SHA-256");
             up.expectedSize = size;
             up.expectedDigest = sha;
@@ -292,6 +319,7 @@ public final class ServerEngine implements Closeable {
             sendEnc(conn, cipher, new Frame(Frame.FrameType.FILE_ACK, f.streamId, 0, new byte[0]));
             return up;
         } catch (Exception e) {
+            cleanupUpload(up, true);
             sendEnc(conn, cipher, new Frame(Frame.FrameType.ERR, f.streamId, 0,
                     "upload begin failed".getBytes(StandardCharsets.UTF_8)));
             return null;
@@ -304,15 +332,16 @@ public final class ServerEngine implements Closeable {
                     "no active upload".getBytes(StandardCharsets.UTF_8)));
             return;
         }
-        if (up.received + f.payload.length > up.expectedSize) {
+        if (f.seq != up.nextSeq || f.payload.length > up.expectedSize - up.received) {
             cleanupUpload(up, true);
             sendEnc(conn, cipher, new Frame(Frame.FrameType.ERR, f.streamId, 0,
-                    "upload overflow".getBytes(StandardCharsets.UTF_8)));
-            return;
+                    "invalid upload chunk".getBytes(StandardCharsets.UTF_8)));
+            throw new IOException("invalid upload chunk");
         }
         up.out.write(f.payload);
         up.digest.update(f.payload);
         up.received += f.payload.length;
+        up.nextSeq++;
         sendEnc(conn, cipher, new Frame(Frame.FrameType.FILE_ACK, f.streamId, f.seq + 1, new byte[0]));
     }
 
@@ -324,8 +353,8 @@ public final class ServerEngine implements Closeable {
         }
         up.out.close();
         byte[] digest = up.digest.digest();
-        boolean ok = up.received == up.expectedSize
-                && (up.expectedDigest.length == 0 || Hkdf.constantTimeEquals(digest, up.expectedDigest));
+        boolean ok = f.seq == up.nextSeq && up.received == up.expectedSize
+                && Hkdf.constantTimeEquals(digest, up.expectedDigest);
         if (!ok) {
             cleanupUpload(up, true);
             sendEnc(conn, cipher, new Frame(Frame.FrameType.ERR, f.streamId, 0,

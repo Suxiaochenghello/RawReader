@@ -2,15 +2,17 @@ package com.rawreader.desktop;
 
 import com.rawreader.desktop.browser.RrpSchemeHandler;
 import com.rawreader.desktop.ui.BrowserFrame;
+import com.rawreader.desktop.ui.Dialogs;
 import me.friwi.jcefmaven.CefAppBuilder;
 import me.friwi.jcefmaven.MavenCefAppHandlerAdapter;
 import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.callback.CefSchemeRegistrar;
 
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import java.awt.EventQueue;
+import java.awt.Toolkit;
 import java.io.File;
 
 /**
@@ -53,13 +55,24 @@ public final class Main {
             System.err.println(msg);
             t.printStackTrace();
             try {
-                JOptionPane.showMessageDialog(null, msg, "RawReader 启动失败", JOptionPane.ERROR_MESSAGE);
+                Dialogs.error(null, "RawReader 启动失败", msg);
             } catch (Throwable ignored) {
             }
             return;
         }
-        Runtime.getRuntime().addShutdownHook(new Thread(ctx::shutdown));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                ctx.shutdown();
+            } catch (Throwable ignored) {
+            }
+        }));
         SwingUtilities.invokeLater(() -> {
+            // 用兜底事件队列替换默认队列：丢弃 Windows 输入法适配层的 InvocationEvent（JDK-8305479）
+            try {
+                EventQueue queue = Toolkit.getDefaultToolkit().getSystemEventQueue();
+                queue.push(new SafeEventQueue());
+            } catch (Throwable ignored) {
+            }
             BrowserFrame frame = new BrowserFrame(ctx);
             frame.setVisible(true);
         });

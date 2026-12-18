@@ -91,19 +91,27 @@ public final class AppContext {
         clients.clear();
     }
 
-    public void shutdown() {
+    private boolean shutdownDone;
+
+    /** 幂等：退出流程与 JVM 关闭钩子可能并发调用；每步各自兜底，单步异常不影响其它步骤。 */
+    public synchronized void shutdown() {
+        if (shutdownDone) return;
+        shutdownDone = true;
         if (warmClient != null) {
             try {
                 warmClient.dispose();
-            } catch (Exception ignored) {
+            } catch (Throwable ignored) {
             }
             warmClient = null;
         }
-        dropClients();
+        try {
+            dropClients();
+        } catch (Throwable ignored) {
+        }
         for (ServerEngine e : running.values()) {
             try {
                 e.close();
-            } catch (Exception ignored) {
+            } catch (Throwable ignored) {
             }
         }
         running.clear();

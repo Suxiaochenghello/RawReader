@@ -140,7 +140,7 @@ public final class Wire {
         }
 
         private void need(int n) {
-            if (pos + n > data.length) throw new IllegalArgumentException("truncated data");
+            if (n < 0 || n > remaining()) throw new IllegalArgumentException("truncated data");
         }
     }
 

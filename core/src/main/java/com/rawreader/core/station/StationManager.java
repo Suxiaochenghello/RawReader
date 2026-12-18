@@ -83,11 +83,10 @@ public final class StationManager {
     public static ServerEngine start(StationStore.Station st) throws IOException {
         File dir = new File(st.dir);
         validateCustomSite(dir);
-        boolean keyMode = ServerEngine.ACCESS_KEY.equals(st.access);
         ServerEngine.Options o = new ServerEngine.Options();
         o.siteDir = dir;
         o.port = st.port;
-        o.access = keyMode ? ServerEngine.ACCESS_KEY : ServerEngine.ACCESS_OPEN;
+        o.access = st.access;
         o.serverKeys = ensureServerKeys(st);
         o.allowedClients = parseAllowedClients(st.allowClients);
         o.udp = true;

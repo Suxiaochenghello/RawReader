@@ -35,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 桌面端浏览器外壳：标签条 + 工具栏（前进/后退/刷新/地址栏）+ 内容区 + 状态栏。 */
-public final class BrowserFrame extends JFrame {
+public final class BrowserFrame extends ImeFreeFrame {
     private static final Color TAB_ACTIVE = new Color(0xFFFFFF);
     private static final Color TAB_IDLE = new Color(0xE7EBF0);
     private static final Color TAB_BORDER = new Color(0xC5CCD6);
@@ -53,6 +53,7 @@ public final class BrowserFrame extends JFrame {
     private int tabSeq = 0;
     private JButton backBtn;
     private JButton forwardBtn;
+    private volatile boolean exiting = false;
 
     public BrowserFrame(AppContext ctx) {
         super("RawReader");
@@ -61,15 +62,7 @@ public final class BrowserFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                for (BrowserTab t : new ArrayList<>(tabs)) {
-                    try {
-                        t.browser.close(true);
-                    } catch (Exception ignored) {
-                    }
-                }
-                ctx.shutdown();
-                dispose();
-                System.exit(0);
+                requestExit();
             }
         });
         setSize(1320, 840);
@@ -229,13 +222,51 @@ public final class BrowserFrame extends JFrame {
         tabs.remove(tab);
         cards.remove((Component) tab.uiComponent);
         if (tabs.isEmpty()) {
-            ctx.shutdown();
-            dispose();
-            System.exit(0);
+            requestExit();
             return;
         }
         if (active == tab) setActive(tabs.get(tabs.size() - 1));
         else rebuildTabStrip();
+    }
+
+    /**
+     * 统一退出入口：先立刻隐藏并释放窗口（用户马上看到窗口关闭），
+     * 再由独立线程去关 JCEF 浏览器和本地站点引擎；看门狗 2 秒后强制结束进程，
+     * 即使 JCEF 或引擎关闭过程阻塞，窗口也一定能关掉。
+     */
+    private void requestExit() {
+        if (exiting) return;
+        exiting = true;
+        Thread watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(2000L);
+            } catch (InterruptedException ignored) {
+            }
+            Runtime.getRuntime().halt(0);
+        }, "rr-exit-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+        try {
+            setVisible(false);
+            dispose();
+        } catch (Throwable ignored) {
+        }
+        final List<BrowserTab> snapshot = new ArrayList<>(tabs);
+        Thread closer = new Thread(() -> {
+            for (BrowserTab t : snapshot) {
+                try {
+                    t.browser.close(true);
+                } catch (Throwable ignored) {
+                }
+            }
+            try {
+                ctx.shutdown();
+            } catch (Throwable ignored) {
+            }
+            Runtime.getRuntime().exit(0);
+        }, "rr-shutdown");
+        closer.setDaemon(true);
+        closer.start();
     }
 
     private void rebuildTabStrip() {
