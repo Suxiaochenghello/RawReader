@@ -30,7 +30,7 @@ mysite/                     ← 站点根目录（自定义建站时选的就是
 
 ### 2.1 Windows 桌面端
 
-入口：`desktop/build/jpackage-out/RawReader/RawReader.exe`（或 `desktop\build\install\desktop\bin\desktop.bat`）。
+入口：发布版 `RawReader-windows-x64\RawReader.Desktop.exe`（开发构建：`powershell -ExecutionPolicy Bypass -File desktop-shell\build.ps1` 后运行 `desktop-shell\publish\RawReader.Desktop.exe`）。
 
 1. 右上角 **【我的站点】**。
 2. **快速建站**：点【快速建站…】→ 填站点名、端口（默认 9527）、是否“需要私钥访问” → 自动在 `%APPDATA%\RawReader\sites\<站点名>-<时间戳>\` 生成内置模板 `main.html` 并保存；随后自动尝试启动。
@@ -42,7 +42,7 @@ mysite/                     ← 站点根目录（自定义建站时选的就是
 5. 修改配置（名称/端口/访问模式/允许的客户端公钥）后点【保存修改】；如果站点正在运行会自动重启生效。
 6. 【停止】关闭引擎；【删除】只删配置，不动站点目录里的文件。
 
-桌面端应用数据都在 `%APPDATA%\RawReader\`：`stations.properties`（站点配置）、`credentials.properties`（凭据字典）、`sites\`（快速建站目录）。若程序目录里内置了 `jcef-bundle\`（发布包就是这种情况），Chromium 内核直接使用内置目录、不联网下载；只有找不到内置内核时才会下载到 `%APPDATA%\RawReader\jcef-bundle\`。
+桌面端应用数据都在 `%APPDATA%\RawReader\`：`stations.properties`（站点配置）、`credentials.properties`（凭据字典）、`sites\`（快速建站目录）、`WebView2\`（WebView2 用户数据与缓存）。Windows 外壳是 C# WinForms + WebView2，RRP 协议由随包的 Java 桥接进程（`bridge\rawreader-desktop.jar` + `runtime\`）执行；渲染内核由系统 WebView2 Runtime 提供（Win11 内置，Win10 通常随 Edge 已装）。
 
 ### 2.2 Android 端
 
@@ -209,20 +209,20 @@ remotePort = 19527
 
 ## 7. 构建、打包与工程结构
 
-工具链：Gradle 8.11.1（wrapper 已配置腾讯镜像）、Android Gradle Plugin 8.7.3、Java 源码/字节码 11（core、app）/17（desktop、server）、本机 JDK 21（`gradle.properties` 的 `org.gradle.java.home`）、Bouncy Castle 1.87、JCEF 152.0.6（`me.friwi:jcefmaven`）。不使用 Kotlin，Gradle 全部 Groovy DSL。
+工具链：Gradle 8.11.1（wrapper 已配置腾讯镜像）、Android Gradle Plugin 8.7.3、Java 源码/字节码 11（core、app）/17（desktop 桥接、server）、本机 JDK 21（`gradle.properties` 的 `org.gradle.java.home`）、Bouncy Castle 1.87；Windows 外壳为 C# / .NET 8 WinForms + Microsoft.Web.WebView2 1.0.2903.40（`desktop-shell/RawReader.Desktop.csproj`）。不使用 Kotlin，Gradle 全部 Groovy DSL。
 
 | 操作 | 指令 | 产物 |
 | --- | --- | --- |
-| Windows 客户端 exe | `gradlew.bat :desktop:packageExe` | `desktop\build\jpackage-out\RawReader\RawReader.exe`（jpackage app-image，自带运行时，免装 JRE） |
+| Windows 客户端 | `powershell -ExecutionPolicy Bypass -File desktop-shell\build.ps1` | `desktop-shell\publish\RawReader.Desktop.exe`（C# 外壳 + `bridge\` Java 桥接 + `runtime\` 裁剪 JRE；自带 .NET 8 运行时，需系统有 WebView2 Runtime） |
 | Android Debug APK | `gradlew.bat :app:assembleDebug` | `app\build\outputs\apk\debug\app-debug.apk` |
 | Android Release APK（v2 已签名） | `gradlew.bat :app:assembleRelease` | `app\build\outputs\apk\release\app-release.apk` |
 | 命令行服务端 | `gradlew.bat :server:installDist` | `server\build\install\server\bin\server.bat` |
-| 桌面端直接运行（不打包） | `gradlew.bat :desktop:run` | — |
+| Java 桥接构建 | `gradlew.bat :desktop:bridgeDist` | `desktop\build\install\desktop\lib\rawreader-desktop.jar` |
 
 - 缓存与 SDK 位置：Gradle 缓存/Wrapper 发行包在项目 `.gradle-home\`（wrapper 脚本自动设 `GRADLE_USER_HOME`）；Android SDK（cmdline-tools、platform-tools、platforms;android-35、build-tools;35.0.0）在项目 `.android-sdk\`，`local.properties` 指向它；JDK 使用本机 `F:/IDE/jdk-21.0.13+9`。没有 Android SDK 的机器上 `settings.gradle` 会自动跳过 `:app`，仍可正常构建 `desktop` 与 `server`。
 - **APK 签名**：`app/build.gradle` 的 `signingConfigs.release` 读取根目录 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`；模板见 `keystore.properties.example`，`keystore.properties` 与密钥库文件不入库），并显式设置 `enableV1Signing=false / enableV2Signing=true / enableV3Signing=false`，即只输出 **APK Signature Scheme v2** 签名（minSdk 26 只需 v2 及以上，不需要 v1）。密钥库可自行生成，例如：`keytool -genkeypair -storetype PKCS12 -alias rawreader -keyalg RSA -keysize 3072 -validity 10000 -keystore <文件>.jks`；构建后用 `apksigner verify --verbose app-release.apk` 检查，看到 `Verified using v2 scheme: true`。未提供 `keystore.properties` 时 release 会自动输出未签名包 `app-release-unsigned.apk`。**务必备份密钥库与口令，丢了以后同包名应用无法覆盖升级。**
-- **JCEF 内嵌内核（Chromium）**：发布版把 jcefbuild 的 `windows-amd64.tar.gz` 解压为 `RawReader-windows-x64\jcef-bundle\`（内含 `libcef.dll`、`jcef.dll`、`jcef_helper.exe`、`locales/` 等）并放一个空的 `install.lock` + `build_meta.json`；桌面端 `Main.findBundledJcef()` 会优先在 exe 同目录 / 当前目录找 `jcef-bundle`，找到即离线使用、不再联网下载。**注意**：jcefmaven 的 `CefAppBuilder.build()` 只做预初始化，`registerSchemeHandlerFactory` 必须放在第一次 `createClient()` 触发的 `onContextInitialized` 回调里（或先 `createClient()` 再注册），否则在 CEF 152 下会直接 FATAL 崩溃。找不到内置内核时才回退到 `%APPDATA%\RawReader\jcef-bundle\` 由 jcefmaven 联网下载。
-- 工程结构：`core/`（纯 Java，协议/加密/传输/引擎/站点管理，两端共用）、`desktop/`（Swing 外壳 + JCEF + 我的站点/凭据/传输对话框）、`server/`（CLI 入口）、`app/`（Android：MainActivity、SitesActivity、SettingsActivity、TransferActivity、前台服务 StationService）。
+- **桌面架构（C# 外壳 + Java 桥接 + WebView2）**：`desktop-shell\build.ps1` 先构建 Java 桥接（`:desktop:installDist` → `rawreader-desktop.jar` + core/bcprov），用 JDK `jlink` 生成 `publish\runtime\`，再 `dotnet publish` 自包含发布 C# WinForms 外壳并合并为 `publish\`。运行时不使用 HTTP：WebView2 的 `WebResourceRequested` 把 `https://rr.local/{route}/...` 转成对 Java 桥接进程 `BridgeMain` 的行协议命令（`GET <b64(url)>`），桥接通过 `RrpClient` 走 RRP 取回资源；我的站点、凭据字典、上传下载也走同一 stdin/stdout 协议；`%APPDATA%\RawReader\` 与 Android/命令行共用存储布局。
+- 工程结构：`core/`（纯 Java，协议/加密/传输/引擎/站点管理，共用）、`desktop/`（Java 17 RRP 桥接 `BridgeMain`）、`desktop-shell/`（C# WinForms + WebView2 外壳：MainForm、SitesForm、CredentialsForm、TransferForm、BridgeClient）、`server/`（CLI 入口）、`app/`（Android：MainActivity、SitesActivity、SettingsActivity、TransferActivity、前台服务 StationService）。
 
 ---
 
@@ -243,7 +243,7 @@ remotePort = 19527
 - **页面显示“服务端公钥与设置里的凭据不匹配”**：服务端重新生成过密钥（换了 `server-key.txt`），把新的服务端公钥更新到客户端凭据里。
 - **页面显示连接失败/超时**：检查端口、防火墙、FRP 映射；UDP 不通时把地址从 `rr+udp://` 换成 `rr://`。
 - **Android 选不到自定义目录 / 启动报目录或 main.html 不存在**：分区存储限制，把站点放到应用专属目录（自定义建站对话框预填的路径），或用快速建站后编辑 `main.html`。
-- **桌面 exe 启动失败/卡在下载内核**：发布版 `RawReader-windows-x64\` 与 `jcef-bundle\` 必须在同一目录（整个文件夹一起复制，不能只拿 exe）；若自行构建的版本没有内置 `jcef-bundle`，则首次启动会联网下载 Chromium 原生包到 `%APPDATA%\RawReader\jcef-bundle`，网络慢就手动下载对应 jcefbuild 的 windows-amd64 包解压过去并建一个空的 `install.lock`。
+- **桌面端启动失败/空白页**：确认整个 `RawReader-windows-x64\` 目录完整（`RawReader.Desktop.exe` 与 `bridge\`、`runtime\` 必须在一起，不能只复制 exe）；系统需要 WebView2 Runtime（Win11 内置；Win10 可安装 Microsoft Edge WebView2 Runtime）。若提示找不到 Java 桥接，检查 `bridge\rawreader-desktop.jar` 与 `bridge\lib\*.jar` 是否齐全。
 - **Android 后台站点被杀**：系统省电策略会限制后台；已在“设置 → 电池”里把 RawReader 设为不受限制可更稳。
 - **改了允许列表但没生效**：客户端内建站保存时会自动停再启；命令行版需要 Ctrl+C 后重新启动。
 - **UDP 为什么慢**：当前 UDP 可靠层是逐片停等确认（实现简单、易穿透 FRP）；局域网/普通 FRP 下可用，追求吞吐请用 TCP（`rr://`）。

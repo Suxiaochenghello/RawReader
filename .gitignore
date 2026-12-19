@@ -2,6 +2,13 @@
 build/
 .gradle/
 
+# C# desktop shell build outputs
+desktop-shell/bin/
+desktop-shell/obj/
+desktop-shell/publish/
+desktop-shell/.shell-publish/
+desktop-shell/.vs/
+
 # local toolchains / caches (kept inside the project on purpose)
 .gradle-home/
 .android-sdk/

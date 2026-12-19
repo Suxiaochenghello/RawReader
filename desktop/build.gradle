@@ -11,8 +11,16 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+sourceSets {
+    main {
+        java {
+            include 'com/rawreader/desktop/BridgeMain.java'
+        }
+    }
+}
+
 application {
-    mainClass = 'com.rawreader.desktop.Main'
+    mainClass = 'com.rawreader.desktop.BridgeMain'
     applicationDefaultJvmArgs = ['-Dfile.encoding=UTF-8']
 }
 
@@ -22,30 +30,10 @@ tasks.named('jar') {
 
 dependencies {
     implementation project(':core')
-    // JCEF（Chromium 内核）：首次运行自动下载对应 Windows amd64 原生包到应用数据目录；
-    // 发布版可与 exe 同目录放置 jcef-bundle 内置内核（见 Main.findBundledJcef）
-    implementation 'me.friwi:jcefmaven:152.0.6'
 }
 
-tasks.register('packageExe', Exec) {
+tasks.register('bridgeDist') {
     group = 'distribution'
-    description = '用 jpackage 生成自带运行时的 Windows exe：build/jpackage-out/RawReader/RawReader.exe'
     dependsOn 'installDist'
-    def outDir = layout.buildDirectory.dir('jpackage-out').get().asFile
-    def libDir = layout.buildDirectory.dir('install/desktop/lib').get().asFile
-    def javaHome = System.getProperty('java.home')
-    doFirst {
-        delete outDir
-        outDir.mkdirs()
-    }
-    commandLine "${javaHome}/bin/jpackage",
-            '--type', 'app-image',
-            '--name', 'RawReader',
-            '--app-version', project.version,
-            '--input', libDir.absolutePath,
-            '--dest', outDir.absolutePath,
-            '--main-jar', 'rawreader-desktop.jar',
-            '--main-class', 'com.rawreader.desktop.Main',
-            '--java-options', '-Dfile.encoding=UTF-8',
-            '--java-options', '-Xmx1g'
+    description = 'Build the Java RRP bridge used by the native C# shell'
 }
